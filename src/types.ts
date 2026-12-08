@@ -67,6 +67,12 @@ export interface Lead {
   afterHours?: boolean;
   activity: ActivityItem[];
   isNew?: boolean;
+  crmSync?: {
+    provider: string;
+    status: "synced" | "failed" | "not_configured";
+    lastAttempt: string;
+    error?: string;
+  };
 }
 
 export interface Agent {

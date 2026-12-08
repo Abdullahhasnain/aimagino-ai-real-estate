@@ -10,6 +10,7 @@ import { useDemo } from "@/store/demo-store";
 import { HOT_THRESHOLD, SCORE_WEIGHTS, WARM_THRESHOLD } from "@/services/ai";
 import { BRAND } from "@/config/brand";
 import { cloudConfigured } from "@/services/cloud";
+import { CrmIntegrationCard } from "@/components/crm-integration-card";
 
 const QUESTIONS = [
   { id: "q1", label: "Buy or rent?", on: true },
@@ -179,6 +180,8 @@ export default function SettingsPage() {
             </ul>
           </CardContent>
         </Card>
+
+        <CrmIntegrationCard />
       </div>
     </>
   );

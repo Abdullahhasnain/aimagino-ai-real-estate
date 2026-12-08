@@ -9,28 +9,37 @@
 import { sleep } from "@/lib/utils";
 import type { Lead } from "@/types";
 import { cloudConfigured, saveCloudLead } from "@/services/cloud";
+import { loadCrmFieldMapping } from "@/services/crm";
 
 export interface SendResult {
   ok: boolean;
   providerId: string;
 }
 
-export async function submitLead(payload: { lead: Lead; message: string }): Promise<{ ok: boolean; provider: "local" | "webhook" | "supabase" | "api" }> {
+export interface LeadDeliveryResult {
+  ok: boolean;
+  provider: "local" | "webhook" | "supabase" | "api";
+  integrations?: Array<{ provider: string; status: string }>;
+}
+
+export async function submitLead(payload: { lead: Lead; message: string }): Promise<LeadDeliveryResult> {
+  let savedToCloud = false;
   if (cloudConfigured) {
     await saveCloudLead(payload);
-    return { ok: true, provider: "supabase" };
+    savedToCloud = true;
   }
   const webhookUrl = import.meta.env.VITE_LEAD_WEBHOOK_URL?.trim();
   const apiUrl = import.meta.env.VITE_LEAD_API_URL?.trim() || (import.meta.env.PROD ? "/api/lead" : "");
   const endpoint = webhookUrl || apiUrl;
-  if (!endpoint) return { ok: true, provider: "local" };
+  if (!endpoint) return { ok: true, provider: savedToCloud ? "supabase" : "local" };
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, crmFieldMapping: loadCrmFieldMapping() }),
   });
   if (!response.ok) throw new Error(`Lead webhook failed with status ${response.status}`);
-  return { ok: true, provider: webhookUrl ? "webhook" : "api" };
+  const body = await response.json().catch(() => ({}));
+  return { ok: true, provider: webhookUrl ? "webhook" : "api", integrations: body.integrations };
 }
 
 /** WhatsApp Business / Instagram / email outbound message. */

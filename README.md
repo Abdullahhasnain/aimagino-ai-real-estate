@@ -45,10 +45,14 @@ The browser receives only Supabase's public anonymous key. Row-level security re
 
 - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `WORKSPACE_SLUG` for server-side central storage.
 - `HUBSPOT_PRIVATE_APP_TOKEN` for contact upsert into the existing CRM.
+- `CRM_PROVIDER` selects `hubspot`, `zoho`, `pipedrive`, `salesforce`, or `webhook`.
+- Provider-specific variables in `.env.example` activate Zoho, Pipedrive, Salesforce, or a custom CRM webhook.
 - `RESEND_API_KEY`, `LEAD_NOTIFICATION_EMAIL`, `LEAD_FROM_EMAIL` for real new-lead email alerts.
 - `ALLOWED_ORIGIN` to restrict production submissions to the deployed site origin.
 
 Secrets must be stored in Vercel project environment variables, never in `VITE_*` variables or committed files. Appointments include an **Add to Google** action that opens a pre-filled real Google Calendar event without requiring paid infrastructure.
+
+The dashboard's **Settings → Universal CRM integration** panel shows provider configuration, tests the selected connection, saves custom field mappings, and exposes a retry queue for failed synchronisations. AImagino remains a layer on top of the agency's CRM rather than replacing it.
 
 `dist-single/index.html` can be emailed, hosted on any static host, or opened straight from disk.
 

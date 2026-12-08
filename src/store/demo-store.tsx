@@ -46,6 +46,7 @@ import {
 } from "@/services/ai";
 import * as api from "@/services/integrations";
 import { cloudConfigured, getCloudClient, loadCloudLeads } from "@/services/cloud";
+import { loadCrmFieldMapping, retryCrmLead } from "@/services/crm";
 import { BRAND } from "@/config/brand";
 import { nextWeekday, sleep, uid } from "@/lib/utils";
 
@@ -473,6 +474,10 @@ function useDemoState() {
 
       try {
         const delivery = await api.submitLead({ lead, message: enquiryText });
+        const crmResult = delivery.integrations?.find((item) => !["supabase", "email"].includes(item.provider));
+        if (crmResult) {
+          patchLead(id, (current) => ({ ...current, crmSync: { provider: crmResult.provider, status: crmResult.status === "delivered" ? "synced" : crmResult.status === "not_configured" ? "not_configured" : "failed", lastAttempt: new Date().toISOString() } }));
+        }
         const deliveryLabel = delivery.provider === "supabase" ? "saved to central database" : delivery.provider === "api" ? "server integrations completed" : delivery.provider === "webhook" ? "webhook delivered" : "saved locally";
         addActivity(id, "crm", delivery.provider === "supabase" ? "Enquiry saved to the central workspace database" : delivery.provider === "api" ? "Enquiry delivered to the secure lead API" : delivery.provider === "webhook" ? "Enquiry delivered to the configured lead webhook" : "Enquiry saved to this workspace");
         toast({ title: "Enquiry received", description: `${lead.name} · score ${score.total}/100 · ${deliveryLabel}`, tone: "success" });
@@ -483,6 +488,26 @@ function useDemoState() {
       return lead;
     },
     [set, addActivity, toast],
+  );
+
+  const retryCrmSync = React.useCallback(
+    async (leadId: string) => {
+      const lead = ref.current.leads.find((item) => item.id === leadId);
+      if (!lead) return;
+      patchLead(leadId, (current) => ({ ...current, crmSync: { provider: current.crmSync?.provider || "configured CRM", status: "failed", lastAttempt: new Date().toISOString() } }));
+      try {
+        const result = await retryCrmLead(lead, loadCrmFieldMapping());
+        patchLead(leadId, (current) => ({ ...current, crmSync: { provider: result.provider, status: "synced", lastAttempt: new Date().toISOString() } }));
+        addActivity(leadId, "crm", `Lead synced successfully to ${result.provider}`);
+        toast({ title: "CRM sync complete", description: `${lead.name} was synced to ${result.provider}.`, tone: "success" });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "CRM sync failed";
+        patchLead(leadId, (current) => ({ ...current, crmSync: { provider: current.crmSync?.provider || "configured CRM", status: "failed", lastAttempt: new Date().toISOString(), error: message } }));
+        addActivity(leadId, "note", `CRM sync failed: ${message}`);
+        toast({ title: "CRM sync failed", description: message });
+      }
+    },
+    [patchLead, addActivity, toast],
   );
 
   /* ---------------- follow-ups ---------------- */
@@ -890,6 +915,7 @@ function useDemoState() {
       dismissToast,
       notify,
       createLead,
+      retryCrmSync,
       assignAgent,
       runFollowUp,
       scheduleFollowUp,
