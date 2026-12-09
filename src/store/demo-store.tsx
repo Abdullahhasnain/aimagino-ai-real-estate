@@ -102,6 +102,7 @@ export interface NewLeadInput {
 
 const STORAGE_KEY = "aimagino.workspace.v1";
 type PersistedState = Pick<State, "leads" | "conversations" | "followUps" | "appointments" | "workflows" | "notifications">;
+export type WorkspaceBackup = PersistedState & { agencyName: string; exportedAt: string; version: 1 };
 
 const EMPTY_INTEREST: LeadInterest = {
   bedrooms: null,
@@ -909,6 +910,57 @@ function useDemoState() {
     toast({ title: "Demo data reset", description: "All leads, follow-ups and appointments are back to the starting state.", tone: "success" });
   }, [set, toast]);
 
+  const clearWorkspace = React.useCallback(() => {
+    replayToken.current++;
+    set((current) => ({
+      ...current,
+      leads: [],
+      conversations: [],
+      followUps: [],
+      appointments: [],
+      notifications: [],
+      pipeline: null,
+      replaying: null,
+      flash: {},
+    }));
+    toast({ title: "Clean workspace ready", description: "Sample leads, conversations, follow-ups and appointments were removed.", tone: "success" });
+  }, [set, toast]);
+
+  const exportWorkspace = React.useCallback((): WorkspaceBackup => ({
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    agencyName: ref.current.agencyName,
+    leads: ref.current.leads,
+    conversations: ref.current.conversations,
+    followUps: ref.current.followUps,
+    appointments: ref.current.appointments,
+    workflows: ref.current.workflows,
+    notifications: ref.current.notifications,
+  }), []);
+
+  const importWorkspace = React.useCallback((backup: unknown) => {
+    if (!backup || typeof backup !== "object") throw new Error("This is not a valid workspace backup.");
+    const data = backup as Partial<WorkspaceBackup>;
+    const required = ["leads", "conversations", "followUps", "appointments", "workflows", "notifications"] as const;
+    if (data.version !== 1 || required.some((key) => !Array.isArray(data[key]))) throw new Error("This backup is invalid or uses an unsupported version.");
+    replayToken.current++;
+    set((current) => ({
+      ...current,
+      leads: data.leads!,
+      conversations: data.conversations!,
+      followUps: data.followUps!,
+      appointments: data.appointments!,
+      workflows: data.workflows!,
+      notifications: data.notifications!,
+      agencyName: typeof data.agencyName === "string" && data.agencyName.trim() ? data.agencyName.trim() : current.agencyName,
+      pipeline: null,
+      replaying: null,
+      flash: {},
+    }));
+    if (typeof data.agencyName === "string" && data.agencyName.trim()) localStorage.setItem("aimagino.agencyName", data.agencyName.trim());
+    toast({ title: "Workspace restored", description: `${data.leads!.length} leads loaded from backup.`, tone: "success" });
+  }, [set, toast]);
+
   const actions = React.useMemo(
     () => ({
       toast,
@@ -937,6 +989,9 @@ function useDemoState() {
       markRead,
       setAgencyName,
       resetDemo,
+      clearWorkspace,
+      exportWorkspace,
+      importWorkspace,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],

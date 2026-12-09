@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Check, Plug, RotateCcw } from "lucide-react";
+import { Check, Download, Plug, RotateCcw, Trash2, Upload } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { HOT_THRESHOLD, SCORE_WEIGHTS, WARM_THRESHOLD } from "@/services/ai";
 import { BRAND } from "@/config/brand";
 import { cloudConfigured } from "@/services/cloud";
 import { CrmIntegrationCard } from "@/components/crm-integration-card";
+import { downloadJson } from "@/lib/workspace-files";
 
 const QUESTIONS = [
   { id: "q1", label: "Buy or rent?", on: true },
@@ -41,6 +42,7 @@ export default function SettingsPage() {
   const [agency, setAgency] = React.useState(state.agencyName);
   const [questions, setQuestions] = React.useState(QUESTIONS);
   const [languages, setLanguages] = React.useState({ English: true, Arabic: true, Russian: true, Hindi: false, Chinese: false });
+  const backupInput = React.useRef<HTMLInputElement>(null);
 
   return (
     <>
@@ -90,6 +92,38 @@ export default function SettingsPage() {
                 <p className="text-[12px] text-muted-foreground">Restore the starter dataset and remove enquiries saved in this browser.</p>
               </div>
               <Button variant="outline" size="sm" onClick={actions.resetDemo}><RotateCcw />Reset</Button>
+            </div>
+            <div className="rounded-xl border p-3">
+              <p className="text-[13.5px] font-semibold">Free local backup</p>
+              <p className="mt-0.5 text-[12px] text-muted-foreground">Download the whole workspace and restore it on another computer. No paid database required.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={() => downloadJson(actions.exportWorkspace(), `aimagino-backup-${new Date().toISOString().slice(0, 10)}.json`)}><Download />Download backup</Button>
+                <Button variant="outline" size="sm" onClick={() => backupInput.current?.click()}><Upload />Restore backup</Button>
+                <input
+                  ref={backupInput}
+                  type="file"
+                  accept="application/json,.json"
+                  className="hidden"
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (!file) return;
+                    try {
+                      actions.importWorkspace(JSON.parse(await file.text()));
+                      setAgency(actions.exportWorkspace().agencyName);
+                    } catch (error) {
+                      actions.toast({ title: "Backup could not be restored", description: error instanceof Error ? error.message : "Invalid backup file." });
+                    }
+                  }}
+                />
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-warm/30 bg-warm-soft/30 p-3">
+              <div>
+                <p className="text-[13.5px] font-semibold">Start with a clean client workspace</p>
+                <p className="text-[12px] text-muted-foreground">Remove the fictional sample activity while keeping settings and workflows.</p>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => window.confirm("Remove all sample leads and activity from this browser?") && actions.clearWorkspace()}><Trash2 />Start clean</Button>
             </div>
           </CardContent>
         </Card>

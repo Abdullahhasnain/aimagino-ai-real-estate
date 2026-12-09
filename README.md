@@ -1,6 +1,6 @@
 # AImagino AI Real Estate — Sales Demo
 
-A clickable SaaS demo for **AImagino Solution** showing how AI turns property enquiries into qualified appointments:
+A working local-first real-estate lead workspace for **AImagino Solution** that turns property enquiries into qualified appointments:
 
 **New lead → AI conversation → Qualification → AI lead scoring → CRM record → Follow-up → Appointment → Sales dashboard**
 

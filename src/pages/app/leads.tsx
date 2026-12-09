@@ -11,6 +11,7 @@ import { agentById, useDemo } from "@/store/demo-store";
 import { useRouter } from "@/lib/router";
 import { cn, formatAEDShort, formatRelativeDay, timeAgo } from "@/lib/utils";
 import type { Lead, LeadSource } from "@/types";
+import { downloadLeadsCsv } from "@/lib/workspace-files";
 
 const FILTERS = [
   { value: "all", label: "All" },
@@ -69,7 +70,10 @@ export default function LeadsPage() {
         description="Every enquiry from every channel, qualified and scored by AI. Click a lead to see its full profile."
         actions={
           <>
-            <Button variant="outline" onClick={() => actions.toast({ title: "Export prepared", description: `${rows.length} leads ready as CSV. In production this downloads or syncs to your CRM.` })}>
+            <Button variant="outline" onClick={() => {
+              downloadLeadsCsv(rows, `leads-${new Date().toISOString().slice(0, 10)}.csv`);
+              actions.toast({ title: "CSV downloaded", description: `${rows.length} visible leads exported.`, tone: "success" });
+            }}>
               <Download />
               Export
             </Button>
@@ -206,7 +210,7 @@ export default function LeadsPage() {
           </>
         )}
         <div className="border-t px-4 py-2.5 text-[12px] text-muted-foreground">
-          Showing <span className="num font-semibold text-foreground">{rows.length}</span> of {state.leads.length} leads · demo data
+          Showing <span className="num font-semibold text-foreground">{rows.length}</span> of {state.leads.length} leads
         </div>
       </Card>
     </>
